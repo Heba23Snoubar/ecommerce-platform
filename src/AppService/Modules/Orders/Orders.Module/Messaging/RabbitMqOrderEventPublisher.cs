@@ -1,8 +1,9 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Orders.Module.Ports;
 using RabbitMQ.Client;
+using Shared.Correlation;
 
 namespace Orders.Module.Messaging;
 
@@ -34,11 +35,13 @@ internal sealed class RabbitMqOrderEventPublisher : IOrderEventPublisher, IAsync
             var channel = await EnsureChannelAsync(cts.Token);
 
             var body = JsonSerializer.SerializeToUtf8Bytes(message, Json);
+            var correlationId = CorrelationIdContext.Current;
             var props = new BasicProperties
             {
                 Persistent = true,
                 ContentType = "application/json",
-                MessageId = message.MessageId.ToString()
+                MessageId = message.MessageId.ToString(),
+                CorrelationId = string.IsNullOrWhiteSpace(correlationId) ? null : correlationId
             };
 
             await channel.BasicPublishAsync(
@@ -72,7 +75,6 @@ internal sealed class RabbitMqOrderEventPublisher : IOrderEventPublisher, IAsync
                 publisherConfirmationTrackingEnabled: true),
             ct);
 
-        
         await OrdersTopology.DeclareAsync(_channel, ct);
         return _channel;
     }

@@ -51,6 +51,12 @@ public class WarehouseGrpcService extends WarehouseServiceGrpc.WarehouseServiceI
                     .map(i -> new ReserveItemCommand(i.getProductId(), i.getQuantity()))
                     .toList();
 
+            String correlationId = CorrelationIdServerInterceptor.CORRELATION_ID_KEY.get();
+            if (correlationId != null) {
+                org.slf4j.MDC.put(CorrelationIdServerInterceptor.MDC_KEY, correlationId);
+            }
+            log.info("Processing gRPC reserve reservationId={} itemsCount={} correlation_id={}",
+                    request.getReservationId(), items.size(), correlationId);
             ReserveResult result = warehouse.reserve(request.getReservationId(), items);
 
             ReserveResponse.Builder response = ReserveResponse.newBuilder()
