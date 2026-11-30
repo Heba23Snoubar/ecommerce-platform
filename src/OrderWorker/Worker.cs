@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
 using OrderWorker.Implements;
 using OrderWorker.Interface;
@@ -18,12 +18,10 @@ public sealed class Worker : BackgroundService
     private const int MaxRetryAttempts = 3;
     private static readonly TimeSpan BaseRetryDelay = TimeSpan.FromSeconds(2);
 
-
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
     };
-
 
     private readonly ILogger<Worker> _logger;
     private readonly RabbitMqSettings _rabbitSettings;
@@ -48,7 +46,6 @@ public sealed class Worker : BackgroundService
     private IConnection? _connection;
     private IModel? _channel;
 
-   
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation(
@@ -118,10 +115,33 @@ public sealed class Worker : BackgroundService
         await Task.Delay(Timeout.Infinite, stoppingToken);
     }
 
-  private async Task OnMessageReceivedAsync(object sender, BasicDeliverEventArgs args)
+    private async Task OnMessageReceivedAsync(object sender, BasicDeliverEventArgs args)
     {
         var channel = ((AsyncEventingBasicConsumer)sender).Model;
         var rawJson = Encoding.UTF8.GetString(args.Body.ToArray());
+
+        var incomingCorrelationId = args.BasicProperties?.CorrelationId;
+        var missingCorrelationId = string.IsNullOrWhiteSpace(incomingCorrelationId);
+        var correlationId = missingCorrelationId
+            ? Guid.NewGuid().ToString("N")
+            : incomingCorrelationId!.Trim();
+
+        var scopeState = new Dictionary<string, object?>
+        {
+            ["service"] = "order-worker",
+            ["correlation_id"] = correlationId
+        };
+
+        using var logScope = _logger.BeginScope(scopeState);
+
+        if (missingCorrelationId)
+        {
+            _logger.LogWarning(
+                "Missing CorrelationId on incoming message from '{Queue}' [DeliveryTag={DeliveryTag}]. Generated fallback CorrelationId={CorrelationId}.",
+                MainQueue,
+                args.DeliveryTag,
+                correlationId);
+        }
 
         _logger.LogInformation(
             "Received message from '{Queue}' [DeliveryTag={DeliveryTag}, Redelivered={Redelivered}].",
@@ -232,6 +252,7 @@ public sealed class Worker : BackgroundService
             channel.BasicReject(deliveryTag: args.DeliveryTag, requeue: false);
         }
     }
+
     private async Task ProcessOrderMessageAsync(OrderCreatedMessage message, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation(
@@ -282,6 +303,7 @@ public sealed class Worker : BackgroundService
             }
         }
     }
+
     private void OnConnectionShutdown(object? sender, ShutdownEventArgs args)
     {
         _logger.LogWarning(
