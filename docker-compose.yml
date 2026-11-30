@@ -1,4 +1,4 @@
-﻿# =========================================
+# =========================================
 # Shared AppService Configuration
 # =========================================
 x-appservice-common: &appservice-common
@@ -176,11 +176,15 @@ services:
   # =========================================
   app1:
     <<: *appservice-common
+    environment:
+      SERVICE_NAME: app1
     ports:
       - "${APPSERVICE_PORT:-5097}:8080"
 
   app2:
     <<: *appservice-common
+    environment:
+      SERVICE_NAME: app2
     depends_on:
       app1:
         condition: service_healthy
@@ -197,6 +201,8 @@ services:
 
   app3:
     <<: *appservice-common
+    environment:
+      SERVICE_NAME: app3
     depends_on:
       app1:
         condition: service_healthy
@@ -321,6 +327,7 @@ services:
       context: .
       dockerfile: src/OrderWorker/Dockerfile
     environment:
+      SERVICE_NAME: order-worker
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
       RABBITMQ_USER: ${RABBITMQ_USER}
