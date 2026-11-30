@@ -20,6 +20,17 @@ using System.Net;
 using Microsoft.AspNetCore.HttpOverrides;
 var builder = WebApplication.CreateBuilder(args);
 
+var serviceName = builder.Configuration["SERVICE_NAME"] ?? "appservice";
+builder.Logging.ClearProviders();
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+    options.UseUtcTimestamp = true;
+    options.JsonWriterOptions = new System.Text.Json.JsonWriterOptions { Indented = false };
+});
+builder.Services.AddSingleton<Microsoft.Extensions.Logging.IExternalScopeProvider, Microsoft.Extensions.Logging.LoggerExternalScopeProvider>();
+
 // Register Modules & Infrastructure
 builder.Services.AddUsersModule(builder.Configuration);
 builder.Services.AddOrdersModule(builder.Configuration);
@@ -147,7 +158,7 @@ builder.Services.AddControllers()
 
             var error = new ApiError(
                 "VALIDATION_ERROR",
-                "البيانات المدخلة غير صحيحة",
+                "Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ù…Ø¯Ø®Ù„Ø© ØºÙŠØ± ØµØ­ÙŠØ­Ø©",
                 details
             );
 
@@ -193,6 +204,28 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+app.Use(async (context, next) =>
+{
+    var correlationId = context.Request.Headers["X-Correlation-ID"].FirstOrDefault() ?? context.TraceIdentifier;
+    var orderId = context.Request.RouteValues.TryGetValue("orderId", out var oid) ? oid?.ToString() : null;
+    var userId = context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                 ?? context.User?.FindFirst("sub")?.Value;
+
+    var scopeState = new Dictionary<string, object?>
+    {
+        ["service"] = serviceName,
+        ["correlation_id"] = correlationId,
+        ["order_id"] = orderId,
+        ["user_id"] = userId,
+        ["exception"] = (string?)null
+    };
+
+    using (context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("RequestScope").BeginScope(scopeState))
+    {
+        await next();
+    }
+});
 
 app.UseForwardedHeaders();
 
