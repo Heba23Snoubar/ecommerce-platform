@@ -56,84 +56,81 @@ var jwtAudience = builder.Configuration["JWT_AUDIENCE"]
 
 if (Encoding.UTF8.GetByteCount(jwtKey) < 32)
 {
-
-
-    var trustedProxyIp = builder.Configuration[
-        "ForwardedHeaders:KnownProxies"];
-
-    if (!IPAddress.TryParse(trustedProxyIp, out var trustedProxyAddress))
-    {
-        throw new InvalidOperationException(
-            "A valid trusted proxy IP must be configured.");
-    }
-
-    builder.Services.Configure<ForwardedHeadersOptions>(options =>
-    {
-        options.ForwardedHeaders =
-            ForwardedHeaders.XForwardedFor |
-            ForwardedHeaders.XForwardedProto;
-
-        // Only one reverse proxy exists in the current topology.
-        options.ForwardLimit = 1;
-
-        options.KnownNetworks.Clear();
-        options.KnownProxies.Clear();
-
-        options.KnownProxies.Add(trustedProxyAddress);
-
-        if (trustedProxyAddress.AddressFamily ==
-            System.Net.Sockets.AddressFamily.InterNetwork)
-        {
-            options.KnownProxies.Add(
-                trustedProxyAddress.MapToIPv6());
-        }
-        options.KnownProxies.Add(IPAddress.Parse("::ffff:172.24.0.5"));
-    });
-
-
-
-    // Authentication
-    builder.Services
-        .AddAuthentication(options =>
-        {
-            options.DefaultAuthenticateScheme =
-                JwtBearerDefaults.AuthenticationScheme;
-
-            options.DefaultChallengeScheme =
-                JwtBearerDefaults.AuthenticationScheme;
-        })
-        .AddJwtBearer(options =>
-        {
-            options.TokenValidationParameters =
-                new TokenValidationParameters
-                {
-                    ValidateIssuer = true,
-                    ValidIssuer = jwtIssuer,
-
-                    ValidateAudience = true,
-                    ValidAudience = jwtAudience,
-
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(
-                        Encoding.UTF8.GetBytes(jwtKey)),
-
-                    ValidateLifetime = true,
-                    RequireExpirationTime = true,
-
-                    ClockSkew = TimeSpan.FromSeconds(30),
-
-                    NameClaimType = ClaimTypes.Name,
-                    RoleClaimType = ClaimTypes.Role,
-
-                    ValidAlgorithms =
-                    [
-                        SecurityAlgorithms.HmacSha256
-                    ]
-                };
-        });
+    throw new InvalidOperationException(
+        "JWT_KEY must contain at least 32 bytes.");
 }
 
-    // Authorization
+var trustedProxyIp = builder.Configuration[
+    "ForwardedHeaders:KnownProxies"];
+
+if (!IPAddress.TryParse(trustedProxyIp, out var trustedProxyAddress))
+{
+    throw new InvalidOperationException(
+        "A valid trusted proxy IP must be configured.");
+}
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor |
+        ForwardedHeaders.XForwardedProto;
+
+    // Only one reverse proxy exists in the current topology.
+    options.ForwardLimit = 1;
+
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+
+    options.KnownProxies.Add(trustedProxyAddress);
+
+    if (trustedProxyAddress.AddressFamily ==
+        System.Net.Sockets.AddressFamily.InterNetwork)
+    {
+        options.KnownProxies.Add(
+            trustedProxyAddress.MapToIPv6());
+    }
+    options.KnownProxies.Add(IPAddress.Parse("::ffff:172.24.0.5"));
+});
+
+// Authentication
+builder.Services
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme =
+            JwtBearerDefaults.AuthenticationScheme;
+
+        options.DefaultChallengeScheme =
+            JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = jwtIssuer,
+
+                ValidateAudience = true,
+                ValidAudience = jwtAudience,
+
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(
+                    Encoding.UTF8.GetBytes(jwtKey)),
+
+                ValidateLifetime = true,
+                RequireExpirationTime = true,
+
+                ClockSkew = TimeSpan.FromSeconds(30),
+
+                NameClaimType = ClaimTypes.Name,
+                RoleClaimType = ClaimTypes.Role,
+
+                ValidAlgorithms =
+                [
+                    SecurityAlgorithms.HmacSha256
+                ]
+            };
+    });    // Authorization
     builder.Services.AddAuthorization();
 builder.Services.AddHealthChecks();
 
@@ -207,7 +204,20 @@ var app = builder.Build();
 
 app.Use(async (context, next) =>
 {
-    var correlationId = context.Request.Headers["X-Correlation-ID"].FirstOrDefault() ?? context.TraceIdentifier;
+    var incomingCorrelation = context.Request.Headers["X-Correlation-ID"].FirstOrDefault();
+    var correlationId = string.IsNullOrWhiteSpace(incomingCorrelation)
+        ? context.TraceIdentifier
+        : incomingCorrelation.Trim();
+
+    var previousCorrelation = Shared.Correlation.CorrelationIdContext.Current;
+    Shared.Correlation.CorrelationIdContext.Current = correlationId;
+    context.Response.Headers["X-Correlation-ID"] = correlationId;
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers["X-Correlation-ID"] = correlationId;
+        return Task.CompletedTask;
+    });
+
     var orderId = context.Request.RouteValues.TryGetValue("orderId", out var oid) ? oid?.ToString() : null;
     var userId = context.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
                  ?? context.User?.FindFirst("sub")?.Value;
@@ -223,7 +233,14 @@ app.Use(async (context, next) =>
 
     using (context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("RequestScope").BeginScope(scopeState))
     {
-        await next();
+        try
+        {
+            await next();
+        }
+        finally
+        {
+            Shared.Correlation.CorrelationIdContext.Current = previousCorrelation;
+        }
     }
 });
 
