@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Json;
 using OrderWorker.Implements;
 using OrderWorker.Interface;
@@ -81,13 +81,13 @@ public sealed class Worker : BackgroundService
                 var channel = connection.CreateModel();
                 DeclareTopology(channel);
 
-                // B2-2: ضبط prefetch = 1 لسحب رسالة واحدة فقط في كل مرة
+                // B2-2: ??? prefetch = 1 ???? ????? ????? ??? ?? ?? ???
                 channel.BasicQos(prefetchSize: 0, prefetchCount: 1, global: false);
 
                 var consumer = new AsyncEventingBasicConsumer(channel);
                 consumer.Received += OnMessageReceivedAsync;
 
-                // B2-3: autoAck = false لتفعيل الـ Ack اليدوي بعد نجاح المعالجة فقط
+                // B2-3: autoAck = false ?????? ??? Ack ?????? ??? ???? ???????? ???
                 channel.BasicConsume(
                     queue: MainQueue,
                     autoAck: false,
@@ -180,7 +180,7 @@ public sealed class Worker : BackgroundService
 
         try
         {
-            // 1) هل أُرسل البريد فعلاً من قبل؟ العلامة النهائية تُكتب بعد نجاح الإرسال فقط
+            // 1) ?? ????? ?????? ????? ?? ???? ??????? ???????? ????? ??? ???? ??????? ???
             if (await _processedOrderStore.HasBeenProcessedAsync(message.OrderId))
             {
                 _logger.LogWarning(
@@ -193,7 +193,7 @@ public sealed class Worker : BackgroundService
                 return;
             }
 
-            // 2) حجز مؤقت (lease) يمنع عاملين من إرسال الطلب نفسه معاً، وينتهي تلقائياً إن مات صاحبه
+            // 2) ??? ???? (lease) ???? ?????? ?? ????? ????? ???? ????? ?????? ???????? ?? ??? ?????
             lockAcquired = await _processedOrderStore.TryAcquireAsync(message.OrderId, message.MessageId);
             if (!lockAcquired)
             {
@@ -219,7 +219,7 @@ public sealed class Worker : BackgroundService
                 "Successfully processed and ACKed message: MessageId={MessageId}, OrderId={OrderId}, CustomerEmail={Email}, DeliveryTag={DeliveryTag}.",
                 message.MessageId,
                 message.OrderId,
-                message.CustomerEmail,
+                MaskEmail(MaskEmail(message.CustomerEmail)),
                 args.DeliveryTag);
         }
         catch (Exception ex)
@@ -248,7 +248,7 @@ public sealed class Worker : BackgroundService
                 args.DeliveryTag,
                 DeadLetterQueue);
 
-            // B4-2: رفض الرسالة بدون إعادة توجيهها للطابور الرئيسي لتنتقل تلقائياً إلى DLQ
+            // B4-2: ??? ??????? ???? ????? ??????? ??????? ??????? ?????? ???????? ??? DLQ
             channel.BasicReject(deliveryTag: args.DeliveryTag, requeue: false);
         }
     }
@@ -260,7 +260,7 @@ public sealed class Worker : BackgroundService
             message.MessageId,
             message.OrderId,
             message.CustomerName,
-            message.CustomerEmail,
+            MaskEmail(MaskEmail(message.CustomerEmail)),
             message.Items?.Count ?? 0,
             message.Total,
             message.CreatedAtUtc);
@@ -287,7 +287,7 @@ public sealed class Worker : BackgroundService
             }
             catch (Exception ex) when (attempt < MaxRetryAttempts && !cancellationToken.IsCancellationRequested)
             {
-                // تأخير متدرج: 2s بعد المحاولة 1، 4s بعد المحاولة 2
+                // ????? ?????: 2s ??? ???????? 1? 4s ??? ???????? 2
                 var delay = TimeSpan.FromSeconds(BaseRetryDelay.TotalSeconds * Math.Pow(2, attempt - 1));
 
                 _logger.LogWarning(
@@ -368,5 +368,13 @@ public sealed class Worker : BackgroundService
         _connection?.Close();
         _connection?.Dispose();
         base.Dispose();
+    }
+
+    private static string MaskEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return "***";
+        var atIndex = email.IndexOf('@');
+        if (atIndex <= 1) return "***" + (atIndex >= 0 ? email[atIndex..] : "");
+        return $"{email[0]}***{email[atIndex..]}";
     }
 }
