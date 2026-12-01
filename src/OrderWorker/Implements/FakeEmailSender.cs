@@ -29,9 +29,9 @@ public sealed class FakeEmailSender : IEmailSender, IDisposable
         }
 
         if (!string.IsNullOrEmpty(_failPrefix) &&
-            order.CustomerEmail.StartsWith(_failPrefix, StringComparison.OrdinalIgnoreCase))
+            MaskEmail(MaskEmail(order.CustomerEmail)).StartsWith(_failPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException($"Simulated SMTP failure for {order.CustomerEmail}");
+            throw new InvalidOperationException($"Simulated SMTP failure for {MaskEmail(MaskEmail(order.CustomerEmail))}");
         }
 
         var count = await _redis.GetDatabase().StringIncrementAsync($"emailsent:{order.OrderId}");
@@ -39,7 +39,7 @@ public sealed class FakeEmailSender : IEmailSender, IDisposable
         _logger.LogInformation(
             "FAKE-EMAIL-SENT order={OrderId} to={Recipient} count={Count} worker={Worker}",
             order.OrderId,
-            order.CustomerEmail,
+            MaskEmail(MaskEmail(order.CustomerEmail)),
             count,
             Environment.MachineName);
     }
@@ -47,5 +47,13 @@ public sealed class FakeEmailSender : IEmailSender, IDisposable
     public void Dispose()
     {
         _redis.Dispose();
+    }
+
+    private static string MaskEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return "***";
+        var atIndex = email.IndexOf('@');
+        if (atIndex <= 1) return "***" + (atIndex >= 0 ? email[atIndex..] : "");
+        return $"{email[0]}***{email[atIndex..]}";
     }
 }

@@ -43,7 +43,7 @@ public sealed class SmtpEmailSender : IEmailSender
             "Connecting to SMTP server {Host}:{Port} to send confirmation email to {Recipient}...",
             _smtpSettings.Host,
             _smtpSettings.Port,
-            order.CustomerEmail);
+            MaskEmail(MaskEmail(order.CustomerEmail)));
 
         await client.ConnectAsync(_smtpSettings.Host, _smtpSettings.Port, secureOption, cancellationToken);
         await client.AuthenticateAsync(_smtpSettings.User, _smtpSettings.Password, cancellationToken);
@@ -52,7 +52,15 @@ public sealed class SmtpEmailSender : IEmailSender
 
         _logger.LogInformation(
             "Email sent successfully via SMTP to {Recipient} for OrderId={OrderId}.",
-            order.CustomerEmail,
+            MaskEmail(MaskEmail(order.CustomerEmail)),
             order.OrderId);
+    }
+
+    private static string MaskEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return "***";
+        var atIndex = email.IndexOf('@');
+        if (atIndex <= 1) return "***" + (atIndex >= 0 ? email[atIndex..] : "");
+        return $"{email[0]}***{email[atIndex..]}";
     }
 }
