@@ -1,3 +1,4 @@
+using Prometheus;
 using Asp.Versioning;
 using Carts.Module.Infrastructure;
 using Catalog.Module.Endpoints.Contoller;
@@ -245,6 +246,7 @@ app.UseMiddleware<ServedByMiddleware>();
 app.UseHttpsRedirection();
 
 app.UseRouting();
+app.UseHttpMetrics();
 app.MapHealthChecks("/health");
 
 app.UseAuthentication();
@@ -253,5 +255,7 @@ app.UseAuthorization();
 app.UseReadYourOwnWritesRouting();
 
 app.MapControllers();
+
+app.MapMetrics("/metrics");
 
 app.Run();
