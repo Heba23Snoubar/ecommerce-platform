@@ -1,0 +1,39 @@
+groups:
+  - name: ecommerce-req6-alerts
+    rules:
+      # M4-2: ارتفاع نسبة أخطاء 5xx مقارنة بإجمالي الطلبات
+      - alert: High5xxErrorRate
+        expr: |
+          (
+            sum(rate(http_request_duration_seconds_count{job="appservice",code=~"5.."}[2m]))
+            /
+            sum(rate(http_request_duration_seconds_count{job="appservice"}[2m]))
+          ) > 0.05
+          and
+          sum(rate(http_request_duration_seconds_count{job="appservice"}[2m])) > 0.1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High HTTP 5xx error rate across AppService"
+          description: "HTTP 5xx error ratio exceeded 5% of total AppService requests for 1 minute (current value: {{ $value | humanizePercentage }})."
+
+      # M4-3: تراكم طابور البريد orders.email (باستخدام المقياس المفصّل المنفصل عن DLQ)
+      - alert: EmailQueueBacklog
+        expr: rabbitmq_detailed_queue_messages_ready{job="rabbitmq-queues",queue="orders.email"} > 50
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RabbitMQ orders.email queue backlog above 50"
+          description: "Queue orders.email has more than 50 ready messages waiting for consumers for 1 minute (current value: {{ $value }})."
+
+      # M4-4: توقف أي خدمة مراقبة من Prometheus
+      - alert: ServiceDown
+        expr: up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.instance }} is down"
+          description: "Prometheus target {{ $labels.instance }} (job={{ $labels.job }}) has been unreachable (up == 0) for 30 seconds."
