@@ -4,19 +4,29 @@ spring:
 
   grpc:
     server:
-      port: 8080   # نفس منفذ خدمة C#، فلا يتغير Warehouse:Url في التطبيق الأساسي
+      port: 8080
 
   datasource:
     # للتشغيل المحلي: قاعدة المستودع في docker-compose معروضة على 5433
-    # وفي Docker سنمرر SPRING_DATASOURCE_URL من docker-compose.yml (الخطوة 5)
+    # وفي Docker يتم تمرير SPRING_DATASOURCE_URL من docker-compose.yml
     url: jdbc:postgresql://localhost:5433/warehousedb
     username: postgres
-    password: change_me_wh   # نفس WAREHOUSE_DB_PASSWORD في ملف .env
+    password: change_me_wh
 
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: validate     # Flyway هو المسؤول عن الجداول؛ Hibernate يتحقق فقط أنها تطابق الـ Entities
+      ddl-auto: validate
 
   flyway:
     enabled: true
+
+logging:
+  structured:
+    format:
+      console: logstash
+    json:
+      add:
+        service: warehouse
+      rename:
+        "@timestamp": timestamp

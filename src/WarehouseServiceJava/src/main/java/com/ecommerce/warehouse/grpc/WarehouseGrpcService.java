@@ -44,36 +44,37 @@ public class WarehouseGrpcService extends WarehouseServiceGrpc.WarehouseServiceI
         });
     }
 
-    @Override
-    public void reserve(ReserveRequest request, StreamObserver<ReserveResponse> observer) {
-        handle(observer, "Internal database error during stock reservation.", () -> {
-            List<ReserveItemCommand> items = request.getItemsList().stream()
-                    .map(i -> new ReserveItemCommand(i.getProductId(), i.getQuantity()))
-                    .toList();
+   @Override
+public void reserve(ReserveRequest request, StreamObserver<ReserveResponse> observer) {
+    handle(observer, "Internal database error during stock reservation.", () -> {
+        List<ReserveItemCommand> items = request.getItemsList().stream()
+                .map(i -> new ReserveItemCommand(i.getProductId(), i.getQuantity()))
+                .toList();
 
-            String correlationId = CorrelationIdServerInterceptor.CORRELATION_ID_KEY.get();
-            if (correlationId != null) {
-                org.slf4j.MDC.put(CorrelationIdServerInterceptor.MDC_KEY, correlationId);
-            }
-            log.info("Processing gRPC reserve reservationId={} itemsCount={} correlation_id={}",
-                    request.getReservationId(), items.size(), correlationId);
-            ReserveResult result = warehouse.reserve(request.getReservationId(), items);
+        log.info(
+                "Processing gRPC reserve reservationId={} itemsCount={}",
+                request.getReservationId(),
+                items.size());
 
-            ReserveResponse.Builder response = ReserveResponse.newBuilder()
-                    .setStatus(switch (result.status()) {
-                        case RESERVED -> ReserveStatus.RESERVED;
-                        case INSUFFICIENT_STOCK -> ReserveStatus.INSUFFICIENT_STOCK;
-                        case PRODUCT_NOT_FOUND -> ReserveStatus.PRODUCT_NOT_FOUND;
-                    });
-            result.shortages().forEach(s -> response.addShortages(
-                    Shortage.newBuilder()
-                            .setProductId(s.productId())
-                            .setRequested(s.requested())
-                            .setAvailable(s.available())
-                            .build()));
-            return response.build();
-        });
-    }
+        ReserveResult result = warehouse.reserve(request.getReservationId(), items);
+
+        ReserveResponse.Builder response = ReserveResponse.newBuilder()
+                .setStatus(switch (result.status()) {
+                    case RESERVED -> ReserveStatus.RESERVED;
+                    case INSUFFICIENT_STOCK -> ReserveStatus.INSUFFICIENT_STOCK;
+                    case PRODUCT_NOT_FOUND -> ReserveStatus.PRODUCT_NOT_FOUND;
+                });
+
+        result.shortages().forEach(s -> response.addShortages(
+                Shortage.newBuilder()
+                        .setProductId(s.productId())
+                        .setRequested(s.requested())
+                        .setAvailable(s.available())
+                        .build()));
+
+        return response.build();
+    });
+}
 
     @Override
     public void release(ReleaseRequest request, StreamObserver<ReleaseResponse> observer) {
