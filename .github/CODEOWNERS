@@ -1,11 +1,11 @@
-/src/AppService/Modules/Users/              @khadijheh @ahmad-khaled-dev 
+/src/AppService/Modules/Users/              @khadijheh @Heba23Snoubar
 /src/AppService/Modules/Products/           @Heba23Snoubar @khadijheh 
-/src/AppService/Modules/Orders/             @khadijheh 
+/src/AppService/Modules/Orders/             @khadijheh   @Heba23Snoubar
 /src/AppService/Modules/Notifications/      @Heba23Snoubar @khadijheh 
-/src/AppService/Shared/                     @Heba23Snoubar @ahmad-khaled-dev 
-/src/AppService/Infrastructure.Warehouse/   @Heba23Snoubar @ahmad-khaled-dev 
-/src/WarehouseService/                      @ahmad-khaled-dev @Heba23Snoubar 
-/src/WarehouseServiceJava/                  @ahmad-khaled-dev @Heba23Snoubar
-/protos/                                    @ahmad-khaled-dev @Heba23Snoubar 
-/docker-compose.yml                         @Heba23Snoubar @ahmad-khaled-dev 
-/docs/                                      @ahmad-khaled-dev @Heba23Snoubar
+/src/AppService/Shared/                     @Heba23Snoubar @khadijheh 
+/src/AppService/Infrastructure.Warehouse/   @Heba23Snoubar @khadijheh 
+/src/WarehouseService/                      @khadijheh @Heba23Snoubar 
+/src/WarehouseServiceJava/                  @khadijheh @Heba23Snoubar
+/protos/                                    @khadijhehv @Heba23Snoubar 
+/docker-compose.yml                         @Heba23Snoubar @khadijheh 
+/docs/                                      @khadijheh @Heba23Snoubar
