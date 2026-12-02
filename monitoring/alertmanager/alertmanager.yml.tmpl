@@ -1,0 +1,25 @@
+global:
+  resolve_timeout: 1m
+
+route:
+  group_by: ["alertname", "instance"]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+  receiver: "telegram"
+
+receivers:
+  - name: "telegram"
+    telegram_configs:
+      - bot_token: "__TELEGRAM_BOT_TOKEN__"
+        chat_id: __TELEGRAM_CHAT_ID__
+        parse_mode: "HTML"
+        send_resolved: true
+        message: |
+          <b>{{ if eq .Status "firing" }}[FIRING]{{ else }}[RESOLVED]{{ end }} {{ .CommonLabels.alertname }}</b>
+          <b>Severity:</b> {{ .CommonLabels.severity }}
+          {{ range .Alerts }}
+          - <b>Instance:</b> {{ .Labels.instance }} ({{ .Labels.job }})
+          - <b>Summary:</b> {{ .Annotations.summary }}
+          - <b>Description:</b> {{ .Annotations.description }}
+          {{ end }}
