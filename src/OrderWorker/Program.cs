@@ -2,6 +2,8 @@ using Microsoft.Extensions.Logging;
 using OrderWorker;
 using OrderWorker.Implements;
 using OrderWorker.Interface;
+using Shared.Logging;
+using Microsoft.Extensions.Logging.Console;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -9,16 +11,16 @@ builder.Configuration.Sources.Clear();
 builder.Configuration.AddEnvironmentVariables();
 
 var workerServiceName = Environment.GetEnvironmentVariable("SERVICE_NAME") ?? "order-worker";
-builder.Logging.ClearProviders();
-builder.Logging.AddJsonConsole(options =>
-{
-    options.IncludeScopes = true;
-    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
-    options.UseUtcTimestamp = true;
-    options.JsonWriterOptions = new System.Text.Json.JsonWriterOptions { Indented = false };
-});
-builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 
+builder.Logging.ClearProviders();
+builder.Logging.AddConsoleFormatter<UnifiedJsonConsoleFormatter, ConsoleFormatterOptions>();
+builder.Logging.AddConsole(options =>
+{
+    options.FormatterName = UnifiedJsonConsoleFormatter.FormatterName;
+    options.IncludeScopes = true;
+});
+
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
 var rabbitSettings = RabbitMqSettings.FromEnvironment();
 var smtpSettings = SmtpSettings.FromEnvironment();
 var redisSettings = RedisSettings.FromEnvironment();

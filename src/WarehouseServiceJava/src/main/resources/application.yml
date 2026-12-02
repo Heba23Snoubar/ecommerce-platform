@@ -29,4 +29,4 @@ logging:
       add:
         service: warehouse
       rename:
-        "@timestamp": timestamp
+        "@timestamp": "Timestamp"
