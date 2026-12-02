@@ -1,36 +1,37 @@
-using Prometheus;
 using Asp.Versioning;
 using Carts.Module.Infrastructure;
 using Catalog.Module.Endpoints.Contoller;
 using Catalog.Module.Infrastructure;
 using Infrastructure.Warehouse;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Console;
 using Microsoft.IdentityModel.Tokens;
 using Notifications.Module;
 using Orders.Module;
+using Prometheus;
 using Shared.Database;
 using Shared.Errors;
+using Shared.Logging;
 using Shared.Middleware;
+using System.Net;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
 using Users.Module;
-using System.Net;
-
-using Microsoft.AspNetCore.HttpOverrides;
 var builder = WebApplication.CreateBuilder(args);
 
 var serviceName = builder.Configuration["SERVICE_NAME"] ?? "appservice";
+
 builder.Logging.ClearProviders();
-builder.Logging.AddJsonConsole(options =>
+builder.Logging.AddConsoleFormatter<UnifiedJsonConsoleFormatter, ConsoleFormatterOptions>();
+builder.Logging.AddConsole(options =>
 {
+    options.FormatterName = UnifiedJsonConsoleFormatter.FormatterName;
     options.IncludeScopes = true;
-    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
-    options.UseUtcTimestamp = true;
-    options.JsonWriterOptions = new System.Text.Json.JsonWriterOptions { Indented = false };
 });
-builder.Services.AddSingleton<Microsoft.Extensions.Logging.IExternalScopeProvider, Microsoft.Extensions.Logging.LoggerExternalScopeProvider>();
+
 
 // Register Modules & Infrastructure
 builder.Services.AddUsersModule(builder.Configuration);
@@ -248,10 +249,10 @@ app.Use(async (context, next) =>
 app.UseForwardedHeaders();
 
 // Apply Database Migrations
-app.Services.MigrateUsersModule();
-app.Services.MigrateOrdersModule();
-app.Services.MigrateNotificationsModule();
-app.Services.MigrateCatalogModule();
+//app.Services.MigrateUsersModule();
+//app.Services.MigrateOrdersModule();
+//app.Services.MigrateNotificationsModule();
+//app.Services.MigrateCatalogModule();
 
 // HSTS - Enable only outside Development
 if (!app.Environment.IsDevelopment())
